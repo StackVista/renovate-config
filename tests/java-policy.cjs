@@ -87,6 +87,12 @@ async function main() {
     assert.equal(result.dependencyDashboardApproval, false);
     assert.equal(result.automerge, false);
   }
+  const mixed = await branchifyUpgrades(config, {
+    scalafmt: [{ packageFile: '.scalafmt.conf', deps: [{ ...dep('scalameta/scalafmt', 'github-releases'), updates: [update('patch')] }] }],
+    npm: [{ packageFile: 'package.json', deps: [{ ...dep('example', 'npm'), updates: [update('patch')] }] }],
+  });
+  assert.deepEqual(mixed.branches.map(branch => [branch.manager, branch.upgrades.length, branch.automerge]).sort(),
+    [['npm', 1, false], ['scalafmt', 1, true]]);
 
   for (const type of ['patch', 'minor', 'major']) {
     platformApis.set('github', { ...platformApis.get('github'), getVulnerabilityAlerts: async () => [{ security_vulnerability: {

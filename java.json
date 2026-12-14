@@ -10,7 +10,8 @@
       "matchManagers": [
         "maven",
         "gradle",
-        "sbt"
+        "sbt",
+        "scalafmt"
       ],
       "groupName": null,
       "groupSlug": null,
