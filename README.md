@@ -163,11 +163,13 @@ Omit `:automerge` to retain human merges with the same selection and grouping po
 
 ### `java.json`
 
-Separates Maven, Gradle and SBT dependencies into independent PRs, grouping compatible updates within library families. Patch and minor candidates remain separate; major upgrades stay independent. SBT discovery includes `project/src/main/scala` build definitions. Existing `:java` consumers receive the expanded discovery and independent groups when they adopt this revision; dashboard and automerge remain separate opt-ins. Qualify Scala binary suffixes before adoption. The parser cannot evaluate every computed or inherited version: validate extraction and artifact coordinates for each consumer.
+Separates Maven, Gradle and SBT dependencies into independent PRs, grouping compatible updates within library families. Patch and minor candidates remain separate; major upgrades stay independent. SLF4J, Logback and Log4j are the exception: they share one Logging branch for every update type, so a mismatched logging backend cannot merge on its own. SBT discovery includes `project/src/main/scala` build definitions. Existing `:java` consumers receive the expanded discovery and independent groups when they adopt this revision; dashboard and automerge remain separate opt-ins. Qualify Scala binary suffixes before adoption. The parser cannot evaluate every computed or inherited version: validate extraction and artifact coordinates for each consumer.
 
 Add `:java-dashboard` to require dashboard approval before creating ordinary JVM and Scalafmt PRs. Detected security fixes bypass dashboard approval. Add `:java-automerge` to merge created patch/minor PRs through GitHub after required CI and App approval; majors remain manual. These presets are independent opt-ins, following `:java`, with consumer constraints last.
 
 Renovate does not map `sbt-package` or `sbt-plugin` to GitHub/OSV Maven advisories. For consumers whose libraries use these datasources, the security bypass does not trigger: security fixes still come through the normal CVE remediation process. Maven advisory tests establish the shared policy only for supported Maven extraction. Keep independent CVE remediation for missed extraction, unsupported advisories and fixes outside consumer compatibility bounds. Consumers must exclude tools whose paired binary/checksum inputs cannot be updated coherently.
+
+Advisories name upstream fix releases, and Renovate applies them after consumer `allowedVersions` bounds. Security updates that would replace a StackVista fork build (a current version containing `sts`) with an upstream release are therefore disabled; those forks are rebuilt through CVE remediation.
 
 ## Overriding Configuration
 

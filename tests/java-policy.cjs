@@ -115,6 +115,39 @@ async function main() {
     assert.equal(osvAlert.automerge, type !== 'major');
   }
 
+  const logging = ['org.slf4j:slf4j-api', 'ch.qos.logback:logback-classic', 'org.apache.logging.log4j:log4j-core'].map(name => dep(name));
+  for (const types of [['patch', 'minor', 'patch'], ['patch', 'minor', 'major']]) {
+    const grouped = await branchifyUpgrades(config, { maven: [{ packageFile: 'pom.xml', deps: logging.map((value, index) => ({
+      ...value, updates: [update(types[index])],
+    })) }] });
+    assert.equal(grouped.branches.length, 1);
+    assert.equal(grouped.branches[0].upgrades.length, 3);
+    assert.equal(grouped.branches[0].automerge, !types.includes('major'));
+  }
+
+  const fork = { ...dep('org.example:fork'), currentValue: '1.0.0.sts1', currentVersion: '1.0.0.sts1' };
+  getDatasourceFor('maven').getReleases = async () => ({
+    releases: ['1.0.0.sts1', '1.0.1', '1.0.1.sts1'].map(version => ({ version })),
+  });
+  const consumer = mergeChildConfig(config, { packageRules: [{ matchPackageNames: [fork.packageName], allowedVersions: '/sts/' }] });
+  const forkUpdates = async rules => (await lookupUpdates(await applyPackageRules({
+    ...rules, ...getManagerConfig(rules, 'maven'), ...fork, manager: 'maven',
+  }))).unwrap().val.updates;
+  assert.deepEqual((await forkUpdates(consumer)).map(value => value.newValue), ['1.0.1.sts1']);
+  const forkAlert = { ...consumer, packageRules: [...consumer.packageRules] };
+  await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => [{
+    id: 'GHSA-fork', affected: [{ package: { ecosystem, name },
+      ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1.0.1' }] }] }],
+  }] }).appendVulnerabilityPackageRules(forkAlert, { maven: [{ packageFile: 'pom.xml', deps: [fork] }] });
+  const alertUpdates = await forkUpdates(forkAlert);
+  assert.deepEqual(alertUpdates.map(value => value.newValue), ['1.0.1']);
+  const forkFiles = { maven: [{ packageFile: 'pom.xml', deps: [{ ...fork, updates: alertUpdates }] }] };
+  assert.deepEqual(await flattenUpdates(forkAlert, forkFiles), []);
+  const unguarded = { ...forkAlert, packageRules: forkAlert.packageRules.filter(rule => rule.matchNewValue !== '!/sts/') };
+  const [replacement] = await flattenUpdates(unguarded, forkFiles);
+  assert.equal(replacement.newValue, '1.0.1');
+  assert.equal(replacement.automerge, true);
+
   const file = 'project/src/main/scala/example/Dependencies.scala';
   const source = 'val jacksonVersion = "1.0.0"\nval core = "com.fasterxml.jackson.core" % "jackson-core" % jacksonVersion\nval bind = "com.fasterxml.jackson.core" % "jackson-databind" % jacksonVersion\n';
   fs.mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
@@ -128,6 +161,6 @@ async function main() {
   let rewritten = source;
   for (const value of coupled.branches[0].upgrades) rewritten = await doAutoReplace(value, rewritten, false);
   assert.equal(rewritten, source.replace('"1.0.0"', '"1.0.1"'));
-  console.log('PASS: JVM extraction/rewrites, independent families, ordinary dashboard/automerge and generated GitHub/OSV security patch/minor/major policy');
+  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, sts fork security guard, ordinary dashboard/automerge and generated GitHub/OSV security patch/minor/major policy');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(directory, { recursive: true, force: true }));

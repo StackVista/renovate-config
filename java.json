@@ -92,49 +92,20 @@
       "groupName": "Kafka"
     },
     {
+      "description": "SLF4J, Logback and Log4j bindings must move together; a mismatched backend silently falls back to NOPLogger.",
       "matchManagers": [
         "maven",
         "gradle",
         "sbt"
       ],
       "matchPackageNames": [
-        "/^org\\.slf4j:/"
-      ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "SLF4J"
-    },
-    {
-      "matchManagers": [
-        "maven",
-        "gradle",
-        "sbt"
-      ],
-      "matchPackageNames": [
-        "/^ch\\.qos\\.logback:/"
-      ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Logback"
-    },
-    {
-      "matchManagers": [
-        "maven",
-        "gradle",
-        "sbt"
-      ],
-      "matchPackageNames": [
+        "/^org\\.slf4j:/",
+        "/^ch\\.qos\\.logback:/",
         "/^org\\.apache\\.logging\\.log4j:/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Log4j"
+      "groupName": "Logging",
+      "separateMajorMinor": false,
+      "separateMinorPatch": false
     },
     {
       "matchManagers": [
@@ -241,6 +212,20 @@
         "minor"
       ],
       "groupName": "sbt"
+    },
+    {
+      "description": "Security fixes name upstream releases, which would replace a StackVista sts fork build.",
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchJsonata": [
+        "isVulnerabilityAlert = true or $exists(vulnerabilityFixVersion)"
+      ],
+      "matchCurrentValue": "/sts/",
+      "matchNewValue": "!/sts/",
+      "enabled": false
     }
   ]
 }
