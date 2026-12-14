@@ -116,14 +116,10 @@ async function main() {
   }
 
   const logging = ['org.slf4j:slf4j-api', 'ch.qos.logback:logback-classic', 'org.apache.logging.log4j:log4j-core'].map(name => dep(name));
-  for (const types of [['patch', 'minor', 'patch'], ['patch', 'minor', 'major']]) {
-    const grouped = await branchifyUpgrades(config, { maven: [{ packageFile: 'pom.xml', deps: logging.map((value, index) => ({
-      ...value, updates: [update(types[index])],
-    })) }] });
-    assert.equal(grouped.branches.length, 1);
-    assert.equal(grouped.branches[0].upgrades.length, 3);
-    assert.equal(grouped.branches[0].automerge, !types.includes('major'));
-  }
+  const grouped = await branchifyUpgrades(config, { maven: [{ packageFile: 'pom.xml', deps: logging.map((value, index) => ({
+    ...value, updates: index === 2 ? [update('patch'), update('major')] : [update(['patch', 'minor'][index]), update('major')],
+  })) }] });
+  assert.deepEqual(grouped.branches.map(branch => [branch.upgrades.length, branch.automerge]).sort(), [[3, false], [3, true]]);
 
   const fork = { ...dep('org.example:fork'), currentValue: '1.0.0.sts1', currentVersion: '1.0.0.sts1' };
   getDatasourceFor('maven').getReleases = async () => ({
