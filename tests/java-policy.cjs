@@ -77,6 +77,7 @@ async function main() {
   for (const branch of branches) {
     assert.equal(branch.dependencyDashboardApproval, true);
     assert.equal(branch.automerge, branch.updateType !== 'major');
+    assert.equal(branch.rebaseWhen, 'conflicted');
   }
   for (const type of ['patch', 'minor', 'major']) {
     const prior = await applyPackageRules({ ...legacy, ...first, manager: 'maven', ...update(type) });
@@ -125,10 +126,15 @@ async function main() {
   }
 
   const logging = ['org.slf4j:slf4j-api', 'ch.qos.logback:logback-classic', 'org.apache.logging.log4j:log4j-core'].map(name => dep(name));
-  const grouped = await branchifyUpgrades(config, { maven: [{ packageFile: 'pom.xml', deps: logging.map((value, index) => ({
-    ...value, updates: index === 2 ? [update('patch'), update('major')] : [update(['patch', 'minor'][index]), update('major')],
-  })) }] });
-  assert.deepEqual(grouped.branches.map(branch => [branch.upgrades.length, branch.automerge]).sort(), [[3, false], [3, true]]);
+  for (const value of logging) {
+    assert.equal((await applyPackageRules({ ...config, ...value, manager: 'maven', ...update('minor') })).separateMajorMinor, false);
+  }
+  for (const [types, automerge] of [[['major', 'minor', 'patch'], false], [['patch', 'minor', 'patch'], true]]) {
+    const grouped = await branchifyUpgrades(config, { maven: [{ packageFile: 'pom.xml', deps: logging.map((value, index) => ({
+      ...value, updates: [update(types[index])],
+    })) }] });
+    assert.deepEqual(grouped.branches.map(branch => [branch.branchName, branch.upgrades.length, branch.automerge]), [['renovate/logging', 3, automerge]]);
+  }
 
   const annotations = dep('com.fasterxml.jackson.core:jackson-annotations');
   const routine = dep('com.fasterxml.jackson.module:jackson-module-scala');
@@ -266,6 +272,6 @@ async function main() {
   let rewritten = source;
   for (const value of coupled.branches[0].upgrades) rewritten = await doAutoReplace(value, rewritten, false);
   assert.equal(rewritten, source.replace('"1.0.0"', '"1.0.1"'));
-  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, family-grouped majors and security fixes (rule slugs, every family on Gradle), 7-day cool-down with security/StackVista/StackVista-source/sbt-plugin exemptions, sts fork security guard, ordinary dashboard/automerge, multi-version security titles and generated GitHub/OSV security patch/minor/major policy');
+  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep including majors, conflict-only rebases, family-grouped majors and security fixes (rule slugs, every family on Gradle), 7-day cool-down with security/StackVista/StackVista-source/sbt-plugin exemptions, sts fork security guard, ordinary dashboard/automerge, multi-version security titles and generated GitHub/OSV security patch/minor/major policy');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(directory, { recursive: true, force: true }));

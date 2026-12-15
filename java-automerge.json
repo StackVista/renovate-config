@@ -15,7 +15,7 @@
         "minor"
       ],
       "automerge": true,
-      "rebaseWhen": "behind-base-branch"
+      "rebaseWhen": "conflicted"
     },
     {
       "matchManagers": [

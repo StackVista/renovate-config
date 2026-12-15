@@ -98,7 +98,8 @@
       ],
       "groupName": "Logging",
       "groupSlug": "Logging",
-      "separateMinorPatch": false
+      "separateMinorPatch": false,
+      "separateMajorMinor": false
     },
     {
       "matchManagers": [
