@@ -153,6 +153,46 @@ async function main() {
     ['renovate/patch-jackson-vulnerability', 'Update Jackson to 1.0.1 [SECURITY]', 2, true, false],
   ]);
 
+  const java = read('java');
+  const families = java.packageRules.filter(rule => rule.groupName);
+  assert(families.length > 0);
+  for (const rule of families) assert.equal(rule.groupSlug, rule.groupName, `${rule.groupName} needs a groupSlug equal to its groupName`);
+  const sample = pattern => pattern.startsWith('/')
+    ? pattern.slice(1, -1).replace(/^\^/, '').replace(/\((\w+)(\|[^)]*)?\)/g, '$1').replace(/\[\.:\]/g, '.').replace(/\\\./g, '.') + 'example'
+    : pattern;
+  const familyDeps = families.flatMap(rule => rule.matchPackageNames.map(pattern => {
+    const name = sample(pattern);
+    if (pattern.startsWith('/')) assert(new RegExp(pattern.slice(1, -1)).test(name), `${name} must match ${pattern}`);
+    return { family: rule.groupName, ...dep(name) };
+  }));
+  const familyFixes = Object.fromEntries(familyDeps.map(value => [value.packageName, 'minor']));
+  const familyConfig = { ...config, packageRules: [...config.packageRules] };
+  const familyFiles = { gradle: [{ packageFile: 'build.gradle', deps: familyDeps.map(value => ({ ...value, updates: [update('minor')] })) }] };
+  await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => familyFixes[name] ? [{
+    id: `GHSA-${name}`, affected: [{ package: { ecosystem, name },
+      ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: update('minor').newVersion }] }] }],
+  }] : [] }).appendVulnerabilityPackageRules(familyConfig, familyFiles);
+  const expectedFamilies = {};
+  for (const value of familyDeps) {
+    const branch = `renovate/${value.family.toLowerCase().replace(/ /g, '-')}-vulnerability`;
+    expectedFamilies[branch] = (expectedFamilies[branch] ?? 0) + 1;
+  }
+  const familyBranches = (await branchifyUpgrades(familyConfig, familyFiles)).branches;
+  assert.deepEqual(Object.fromEntries(familyBranches.map(branch => [branch.branchName, branch.upgrades.length])), expectedFamilies);
+
+  const goDeps = [['go.mod', 'v1.0.0', 'v1.2.0'], ['tools/go.mod', 'v1.1.0', 'v1.3.0']].map(([packageFile, version, fix]) => ({
+    packageFile, deps: [{ ...dep('github.com/example/lib', 'go'), currentValue: version, currentVersion: version,
+      updates: [{ ...update('minor'), newValue: fix, newVersion: fix }] }],
+  }));
+  const goConfig = { ...config, packageRules: [...config.packageRules] };
+  await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => [{
+    id: 'GHSA-go', affected: [{ package: { ecosystem, name },
+      ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1.2.0' }] }] }],
+  }] }).appendVulnerabilityPackageRules(goConfig, { gomod: goDeps });
+  const goBranches = (await branchifyUpgrades(goConfig, { gomod: goDeps })).branches;
+  assert.deepEqual(goBranches.map(branch => [branch.branchName, branch.prTitle, branch.upgrades.length]),
+    [['renovate/go-github.com-example-lib-vulnerability', 'Update dependency github.com/example/lib [SECURITY]', 2]]);
+
   const day = 24 * 60 * 60 * 1000;
   const released = (version, days) => ({ version, releaseTimestamp: new Date(Date.now() - days * day).toISOString() });
   getDatasourceFor('maven').getReleases = async () => ({
@@ -169,6 +209,14 @@ async function main() {
     { ...thirdParty, packageName: 'com.stackvista:lib', depName: 'com.stackvista:lib' }), [['1.0.2', false]]);
   assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '/sts/' }] }),
     { ...thirdParty, currentValue: '1.0.0.sts1', currentVersion: '1.0.0.sts1' }), [['1.0.1.sts1', false]]);
+  getDatasourceFor('maven').getReleases = async () => ({
+    sourceUrl: 'https://github.com/StackVista/example',
+    releases: [released('1.0.0', 60), released('1.0.1', 30), released('1.0.2', 1)],
+  });
+  assert.deepEqual(await newest(config, { ...thirdParty, packageName: 'org.example:vista-lib', depName: 'org.example:vista-lib' }), [['1.0.2', false]]);
+  getDatasourceFor('maven').getReleases = async () => ({
+    releases: [released('1.0.0', 60), released('1.0.1', 30), released('1.0.2', 1), released('1.0.0.sts1', 60), released('1.0.1.sts1', 1)],
+  });
   const cooldownAlert = mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] });
   await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => [{
     id: 'GHSA-cooldown', affected: [{ package: { ecosystem, name },
@@ -218,6 +266,6 @@ async function main() {
   let rewritten = source;
   for (const value of coupled.branches[0].upgrades) rewritten = await doAutoReplace(value, rewritten, false);
   assert.equal(rewritten, source.replace('"1.0.0"', '"1.0.1"'));
-  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, family-grouped majors and security fixes, 7-day cool-down with security/StackVista/sbt-plugin exemptions, sts fork security guard, ordinary dashboard/automerge and generated GitHub/OSV security patch/minor/major policy');
+  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, family-grouped majors and security fixes (rule slugs, every family on Gradle), 7-day cool-down with security/StackVista/StackVista-source/sbt-plugin exemptions, sts fork security guard, ordinary dashboard/automerge, multi-version security titles and generated GitHub/OSV security patch/minor/major policy');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(directory, { recursive: true, force: true }));
