@@ -11,7 +11,7 @@ Shared Renovate Bot presets and a reusable GitHub Actions workflow for automated
 | `docker.json` | Docker base image preset |
 | `automerge.json` | Optional automatic merging after required checks and App approval |
 | `node.json` | Node/npm ecosystem preset |
-| `java.json` | JVM family grouping and nested SBT build discovery |
+| `java.json` | JVM grouping, release cool-down and nested SBT build discovery |
 | `java-dashboard.json` | Optional dashboard approval for routine JVM updates |
 | `java-automerge.json` | Optional JVM patch/minor automerge |
 | `files/renovate-caller.yml` | Caller workflow template copied to target repos |
@@ -163,7 +163,11 @@ Omit `:automerge` to retain human merges with the same selection and grouping po
 
 ### `java.json`
 
-Separates Maven, Gradle, SBT and Scalafmt dependencies into independent PRs, grouping compatible updates within library families. Patch and minor candidates remain separate; major upgrades stay independent. SLF4J, Logback and Log4j are the exception: their patch and minor updates share one Logging branch, and their majors share another, so a mismatched logging backend cannot merge on its own. SBT discovery includes `project/src/main/scala` build definitions. Existing `:java` consumers receive the expanded discovery and independent groups when they adopt this revision; dashboard and automerge remain separate opt-ins. Qualify Scala binary suffixes before adoption. The parser cannot evaluate every computed or inherited version: validate extraction and artifact coordinates for each consumer.
+Separates Maven, Gradle, SBT and Scalafmt dependencies into independent PRs, grouping compatible updates within library families. Patch and minor candidates remain separate, and all majors share one branch. SLF4J, Logback and Log4j patch and minor updates share one Logging branch, so a mismatched logging backend cannot merge on its own. SBT discovery includes `project/src/main/scala` build definitions. Existing `:java` consumers receive the expanded discovery and independent groups when they adopt this revision; dashboard and automerge remain separate opt-ins. Qualify Scala binary suffixes before adoption. The parser cannot evaluate every computed or inherited version: validate extraction and artifact coordinates for each consumer.
+
+Routine JVM releases wait 7 days before Renovate proposes them. Security fixes, `com.stackstate` artifacts and StackVista fork builds (a current version containing `sts`) are exempt. The age comes from the release timestamp, which the Maven datasource reads from the registry's `Last-Modified` header; a release without one stays pending.
+
+Security fixes share one branch, with majors in a second. `vulnerabilityAlerts` is repository-wide, so this covers fixes from every manager, and the branch automerges only when every fix in it would.
 
 Add `:java-dashboard` to require dashboard approval before creating ordinary JVM and Scalafmt PRs. Detected security fixes bypass dashboard approval. Add `:java-automerge` to merge created patch/minor PRs through GitHub after required CI and App approval; majors remain manual. These presets are independent opt-ins, following `:java`, with consumer constraints last.
 

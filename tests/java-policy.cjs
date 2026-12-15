@@ -71,8 +71,9 @@ async function main() {
     ...value, updates: ['patch', 'minor', 'major'].map(update),
   })) }] };
   const { branches } = await branchifyUpgrades(config, files);
-  assert.equal(branches.length, 7);
-  assert.deepEqual(branches.filter(branch => branch.upgrades.length === 2).map(branch => branch.updateType).sort(), ['minor', 'patch']);
+  assert.deepEqual(branches.map(branch => [branch.updateType, branch.upgrades.length]).sort(),
+    [['major', 3], ['minor', 1], ['minor', 2], ['patch', 1], ['patch', 2]]);
+  assert.equal(branches.find(branch => branch.updateType === 'major').branchName, 'renovate/major-jvm-dependencies');
   for (const branch of branches) {
     assert.equal(branch.dependencyDashboardApproval, true);
     assert.equal(branch.automerge, branch.updateType !== 'major');
@@ -127,6 +128,42 @@ async function main() {
   })) }] });
   assert.deepEqual(grouped.branches.map(branch => [branch.upgrades.length, branch.automerge]).sort(), [[3, false], [3, true]]);
 
+  const fixes = { [first.packageName]: 'patch', [unrelated.packageName]: 'minor', [second.packageName]: 'major' };
+  const securityConfig = { ...config, packageRules: [...config.packageRules] };
+  const securityFiles = { maven: [{ packageFile: 'pom.xml', deps: [first, second, unrelated].map(value => ({
+    ...value, updates: [update(fixes[value.packageName])],
+  })) }] };
+  await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => [{
+    id: `GHSA-${name}`, affected: [{ package: { ecosystem, name },
+      ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: update(fixes[name]).newVersion }] }] }],
+  }] }).appendVulnerabilityPackageRules(securityConfig, securityFiles);
+  const security = await branchifyUpgrades(securityConfig, securityFiles);
+  assert.deepEqual(security.branches.map(branch => [branch.branchName, branch.upgrades.length, branch.automerge, branch.dependencyDashboardApproval]).sort(),
+    [['renovate/major-vulnerable-dependencies', 1, false, false], ['renovate/vulnerable-dependencies', 2, true, false]]);
+
+  const day = 24 * 60 * 60 * 1000;
+  const released = (version, days) => ({ version, releaseTimestamp: new Date(Date.now() - days * day).toISOString() });
+  getDatasourceFor('maven').getReleases = async () => ({
+    releases: [released('1.0.0', 60), released('1.0.1', 30), released('1.0.2', 1), released('1.0.0.sts1', 60), released('1.0.1.sts1', 1)],
+  });
+  const newest = async (rules, value) => (await lookupUpdates(await applyPackageRules({
+    ...rules, ...getManagerConfig(rules, 'maven'), ...value, manager: 'maven',
+  }))).unwrap().val.updates.map(result => [result.newValue, result.pendingChecks ?? false]);
+  const thirdParty = { ...unrelated, packageName: 'org.example:lib', depName: 'org.example:lib' };
+  assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] }), thirdParty), [['1.0.1', false]]);
+  assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] }),
+    { ...thirdParty, packageName: 'com.stackstate:lib', depName: 'com.stackstate:lib' }), [['1.0.2', false]]);
+  assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '/sts/' }] }),
+    { ...thirdParty, currentValue: '1.0.0.sts1', currentVersion: '1.0.0.sts1' }), [['1.0.1.sts1', false]]);
+  const cooldownAlert = mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] });
+  await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => [{
+    id: 'GHSA-cooldown', affected: [{ package: { ecosystem, name },
+      ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1.0.2' }] }] }],
+  }] }).appendVulnerabilityPackageRules(cooldownAlert, { maven: [{ packageFile: 'pom.xml', deps: [thirdParty] }] });
+  assert.deepEqual(await newest(cooldownAlert, thirdParty), [['1.0.2', false]]);
+  const npmAge = await applyPackageRules({ ...config, ...dep('example', 'npm'), manager: 'npm', ...update('patch') });
+  assert.equal(npmAge.minimumReleaseAge, '0 days');
+
   const fork = { ...dep('org.example:fork'), currentValue: '1.0.0.sts1', currentVersion: '1.0.0.sts1' };
   getDatasourceFor('maven').getReleases = async () => ({
     releases: ['1.0.0.sts1', '1.0.1', '1.0.1.sts1'].map(version => ({ version })),
@@ -163,6 +200,6 @@ async function main() {
   let rewritten = source;
   for (const value of coupled.branches[0].upgrades) rewritten = await doAutoReplace(value, rewritten, false);
   assert.equal(rewritten, source.replace('"1.0.0"', '"1.0.1"'));
-  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, sts fork security guard, ordinary dashboard/automerge and generated GitHub/OSV security patch/minor/major policy');
+  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, grouped majors and security fixes, 7-day cool-down with security/StackVista exemptions, sts fork security guard, ordinary dashboard/automerge and generated GitHub/OSV security patch/minor/major policy');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(directory, { recursive: true, force: true }));

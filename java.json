@@ -5,6 +5,10 @@
       "/project/src/main/scala/.*\\.scala$/"
     ]
   },
+  "vulnerabilityAlerts": {
+    "groupName": "vulnerable dependencies",
+    "separateMinorPatch": false
+  },
   "packageRules": [
     {
       "matchManagers": [
@@ -212,6 +216,51 @@
         "minor"
       ],
       "groupName": "sbt"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "JVM dependencies"
+    },
+    {
+      "description": "Routine releases wait out a cool-down; security fixes bypass it through vulnerabilityAlerts.",
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "matchPackageNames": [
+        "/^com\\.stackstate[.:]/"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "StackVista fork builds ship CVE remediation.",
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "matchCurrentValue": "/sts/",
+      "minimumReleaseAge": "0 days"
     },
     {
       "description": "Security fixes name upstream releases, which would replace a StackVista sts fork build.",
