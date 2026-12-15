@@ -6,8 +6,11 @@
     ]
   },
   "vulnerabilityAlerts": {
-    "groupName": "vulnerable dependencies",
-    "separateMinorPatch": false
+    "groupName": "{{#if (and groupSlug (includes (split 'maven,gradle,sbt' ',') manager))}}{{{groupSlug}}}{{/if}}",
+    "group": {
+      "branchTopic": "{{#if groupName}}{{{groupSlug}}}-vulnerability{{else}}{{{datasource}}}-{{{depNameSanitized}}}-vulnerability{{/if}}",
+      "commitMessageTopic": "{{#if groupName}}{{{groupName}}}{{else}}dependency {{depName}}{{/if}}"
+    }
   },
   "packageRules": [
     {
@@ -30,11 +33,8 @@
       "matchPackageNames": [
         "/^com\\.fasterxml\\.jackson[.:]/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Jackson"
+      "groupName": "Jackson",
+      "groupSlug": "Jackson"
     },
     {
       "matchManagers": [
@@ -45,11 +45,8 @@
       "matchPackageNames": [
         "/^org\\.apache\\.pekko:pekko-(actor|stream|slf4j|testkit|serialization|remote|cluster)/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Pekko core"
+      "groupName": "Pekko core",
+      "groupSlug": "Pekko core"
     },
     {
       "matchManagers": [
@@ -60,11 +57,8 @@
       "matchPackageNames": [
         "/^org\\.apache\\.pekko:pekko-http/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Pekko HTTP"
+      "groupName": "Pekko HTTP",
+      "groupSlug": "Pekko HTTP"
     },
     {
       "matchManagers": [
@@ -75,11 +69,8 @@
       "matchPackageNames": [
         "/^org\\.apache\\.pekko:pekko-connectors/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Pekko connectors"
+      "groupName": "Pekko connectors",
+      "groupSlug": "Pekko connectors"
     },
     {
       "matchManagers": [
@@ -90,11 +81,8 @@
       "matchPackageNames": [
         "/^org\\.apache\\.kafka:/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Kafka"
+      "groupName": "Kafka",
+      "groupSlug": "Kafka"
     },
     {
       "description": "SLF4J, Logback and Log4j bindings must move together; a mismatched backend silently falls back to NOPLogger.",
@@ -109,6 +97,7 @@
         "/^org\\.apache\\.logging\\.log4j:/"
       ],
       "groupName": "Logging",
+      "groupSlug": "Logging",
       "separateMinorPatch": false
     },
     {
@@ -120,11 +109,8 @@
       "matchPackageNames": [
         "/^org\\.eclipse\\.collections:/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Eclipse Collections"
+      "groupName": "Eclipse Collections",
+      "groupSlug": "Eclipse Collections"
     },
     {
       "matchManagers": [
@@ -135,11 +121,8 @@
       "matchPackageNames": [
         "/^org\\.bouncycastle:/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Bouncy Castle"
+      "groupName": "Bouncy Castle",
+      "groupSlug": "Bouncy Castle"
     },
     {
       "matchManagers": [
@@ -150,11 +133,8 @@
       "matchPackageNames": [
         "/^dev\\.zio:/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "ZIO"
+      "groupName": "ZIO",
+      "groupSlug": "ZIO"
     },
     {
       "matchManagers": [
@@ -165,11 +145,8 @@
       "matchPackageNames": [
         "/^io\\.opentelemetry:/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "OpenTelemetry"
+      "groupName": "OpenTelemetry",
+      "groupSlug": "OpenTelemetry"
     },
     {
       "matchManagers": [
@@ -180,11 +157,8 @@
       "matchPackageNames": [
         "/^io\\.prometheus:prometheus-metrics-/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "Prometheus"
+      "groupName": "Prometheus",
+      "groupSlug": "Prometheus"
     },
     {
       "matchManagers": [
@@ -195,11 +169,8 @@
       "matchPackageNames": [
         "/^nl\\.gn0s1s:elastic4s-/"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "elastic4s"
+      "groupName": "elastic4s",
+      "groupSlug": "elastic4s"
     },
     {
       "matchManagers": [
@@ -211,23 +182,8 @@
         "sbt/sbt",
         "org.scala-sbt:sbt"
       ],
-      "matchUpdateTypes": [
-        "patch",
-        "minor"
-      ],
-      "groupName": "sbt"
-    },
-    {
-      "matchManagers": [
-        "maven",
-        "gradle",
-        "sbt",
-        "scalafmt"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "groupName": "JVM dependencies"
+      "groupName": "sbt",
+      "groupSlug": "sbt"
     },
     {
       "description": "Routine releases wait out a cool-down; security fixes bypass it through vulnerabilityAlerts.",
@@ -240,6 +196,13 @@
       "minimumReleaseAge": "7 days"
     },
     {
+      "description": "The sbt-plugin datasource reports no release timestamps, so the cool-down would hold every plugin update.",
+      "matchDatasources": [
+        "sbt-plugin"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "matchManagers": [
         "maven",
         "gradle",
@@ -247,7 +210,20 @@
         "scalafmt"
       ],
       "matchPackageNames": [
-        "/^com\\.stackstate[.:]/"
+        "/^com\\.stack(state|vista)[.:]/"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "matchSourceUrls": [
+        "https://github.com/StackVista/**",
+        "https://gitlab.com/stackvista/**"
       ],
       "minimumReleaseAge": "0 days"
     },

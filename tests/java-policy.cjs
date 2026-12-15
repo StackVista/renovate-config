@@ -72,8 +72,8 @@ async function main() {
   })) }] };
   const { branches } = await branchifyUpgrades(config, files);
   assert.deepEqual(branches.map(branch => [branch.updateType, branch.upgrades.length]).sort(),
-    [['major', 3], ['minor', 1], ['minor', 2], ['patch', 1], ['patch', 2]]);
-  assert.equal(branches.find(branch => branch.updateType === 'major').branchName, 'renovate/major-jvm-dependencies');
+    [['major', 1], ['major', 2], ['minor', 1], ['minor', 2], ['patch', 1], ['patch', 2]]);
+  assert.equal(branches.find(branch => branch.upgrades.length === 2 && branch.updateType === 'major').branchName, 'renovate/major-jackson');
   for (const branch of branches) {
     assert.equal(branch.dependencyDashboardApproval, true);
     assert.equal(branch.automerge, branch.updateType !== 'major');
@@ -109,6 +109,8 @@ async function main() {
     assert.equal(alert.automerge, type !== 'major');
     assert.equal(alert.minimumReleaseAge, null);
     assert.equal(alert.prCreation, 'immediate');
+    const [githubBranch] = (await branchifyUpgrades(github, packages)).branches;
+    assert.equal(githubBranch.branchName, `renovate/${{ patch: 'patch-', minor: '', major: 'major-' }[type]}jackson-vulnerability`);
 
     const osvConfig = { ...config, packageRules: [...config.packageRules] };
     const osv = new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => [{
@@ -128,18 +130,28 @@ async function main() {
   })) }] });
   assert.deepEqual(grouped.branches.map(branch => [branch.upgrades.length, branch.automerge]).sort(), [[3, false], [3, true]]);
 
-  const fixes = { [first.packageName]: 'patch', [unrelated.packageName]: 'minor', [second.packageName]: 'major' };
+  const annotations = dep('com.fasterxml.jackson.core:jackson-annotations');
+  const routine = dep('com.fasterxml.jackson.module:jackson-module-scala');
+  const fixes = { [first.packageName]: 'patch', [second.packageName]: 'patch', [annotations.packageName]: 'major', [unrelated.packageName]: 'minor', example: 'patch' };
   const securityConfig = { ...config, packageRules: [...config.packageRules] };
-  const securityFiles = { maven: [{ packageFile: 'pom.xml', deps: [first, second, unrelated].map(value => ({
-    ...value, updates: [update(fixes[value.packageName])],
-  })) }] };
-  await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => [{
+  const securityFiles = {
+    maven: [{ packageFile: 'pom.xml', deps: [first, second, annotations, unrelated, routine].map(value => ({
+      ...value, updates: [update(fixes[value.packageName] ?? 'patch')],
+    })) }],
+    npm: [{ packageFile: 'package.json', deps: [{ ...dep('example', 'npm'), updates: [update('patch')] }] }],
+  };
+  await new Vulnerabilities({ getVulnerabilities: async (ecosystem, name) => fixes[name] ? [{
     id: `GHSA-${name}`, affected: [{ package: { ecosystem, name },
       ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: update(fixes[name]).newVersion }] }] }],
-  }] }).appendVulnerabilityPackageRules(securityConfig, securityFiles);
+  }] : [] }).appendVulnerabilityPackageRules(securityConfig, securityFiles);
   const security = await branchifyUpgrades(securityConfig, securityFiles);
-  assert.deepEqual(security.branches.map(branch => [branch.branchName, branch.upgrades.length, branch.automerge, branch.dependencyDashboardApproval]).sort(),
-    [['renovate/major-vulnerable-dependencies', 1, false, false], ['renovate/vulnerable-dependencies', 2, true, false]]);
+  assert.deepEqual(security.branches.map(branch => [branch.branchName, branch.prTitle, branch.upgrades.length, branch.automerge, branch.dependencyDashboardApproval]).sort(), [
+    ['renovate/major-jackson-vulnerability', 'Update dependency com.fasterxml.jackson.core:jackson-annotations to v2 [SECURITY]', 1, false, false],
+    ['renovate/maven-commons-io-commons-io-vulnerability', 'Update dependency commons-io:commons-io to 1.1.0 [SECURITY]', 1, true, false],
+    ['renovate/npm-example-vulnerability', 'Update dependency example to 1.0.1 [SECURITY]', 1, false, false],
+    ['renovate/patch-jackson', 'Update dependency com.fasterxml.jackson.module:jackson-module-scala to 1.0.1', 1, true, true],
+    ['renovate/patch-jackson-vulnerability', 'Update Jackson to 1.0.1 [SECURITY]', 2, true, false],
+  ]);
 
   const day = 24 * 60 * 60 * 1000;
   const released = (version, days) => ({ version, releaseTimestamp: new Date(Date.now() - days * day).toISOString() });
@@ -153,6 +165,8 @@ async function main() {
   assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] }), thirdParty), [['1.0.1', false]]);
   assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] }),
     { ...thirdParty, packageName: 'com.stackstate:lib', depName: 'com.stackstate:lib' }), [['1.0.2', false]]);
+  assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] }),
+    { ...thirdParty, packageName: 'com.stackvista:lib', depName: 'com.stackvista:lib' }), [['1.0.2', false]]);
   assert.deepEqual(await newest(mergeChildConfig(config, { packageRules: [{ allowedVersions: '/sts/' }] }),
     { ...thirdParty, currentValue: '1.0.0.sts1', currentVersion: '1.0.0.sts1' }), [['1.0.1.sts1', false]]);
   const cooldownAlert = mergeChildConfig(config, { packageRules: [{ allowedVersions: '!/sts/' }] });
@@ -161,6 +175,10 @@ async function main() {
       ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1.0.2' }] }] }],
   }] }).appendVulnerabilityPackageRules(cooldownAlert, { maven: [{ packageFile: 'pom.xml', deps: [thirdParty] }] });
   assert.deepEqual(await newest(cooldownAlert, thirdParty), [['1.0.2', false]]);
+  getDatasourceFor('sbt-plugin').getReleases = async () => ({ releases: ['1.0.0', '1.0.1'].map(version => ({ version })) });
+  const plugin = { ...dep('com.github.sbt:sbt-native-packager', 'sbt-plugin'), manager: 'sbt' };
+  assert.deepEqual((await lookupUpdates(await applyPackageRules({ ...config, ...getManagerConfig(config, 'sbt'), ...plugin })))
+    .unwrap().val.updates.map(result => [result.newValue, result.pendingChecks ?? false]), [['1.0.1', false]]);
   const npmAge = await applyPackageRules({ ...config, ...dep('example', 'npm'), manager: 'npm', ...update('patch') });
   assert.equal(npmAge.minimumReleaseAge, '0 days');
 
@@ -200,6 +218,6 @@ async function main() {
   let rewritten = source;
   for (const value of coupled.branches[0].upgrades) rewritten = await doAutoReplace(value, rewritten, false);
   assert.equal(rewritten, source.replace('"1.0.0"', '"1.0.1"'));
-  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, grouped majors and security fixes, 7-day cool-down with security/StackVista exemptions, sts fork security guard, ordinary dashboard/automerge and generated GitHub/OSV security patch/minor/major policy');
+  console.log('PASS: JVM extraction/rewrites, independent families, logging lockstep, family-grouped majors and security fixes, 7-day cool-down with security/StackVista/sbt-plugin exemptions, sts fork security guard, ordinary dashboard/automerge and generated GitHub/OSV security patch/minor/major policy');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(directory, { recursive: true, force: true }));
