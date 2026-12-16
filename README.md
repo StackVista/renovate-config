@@ -11,7 +11,9 @@ Shared Renovate Bot presets and a reusable GitHub Actions workflow for automated
 | `docker.json` | Docker base image preset |
 | `automerge.json` | Optional automatic merging after required checks and App approval |
 | `node.json` | Node/npm ecosystem preset |
-| `java.json` | Java/Maven/Gradle/SBT preset |
+| `java.json` | JVM grouping, release cool-down and nested SBT build discovery |
+| `java-dashboard.json` | Optional dashboard approval for routine JVM updates |
+| `java-automerge.json` | Optional JVM patch/minor automerge |
 | `files/renovate-caller.yml` | Caller workflow template copied to target repos |
 | `.github/workflows/renovate.yml` | Reusable workflow called by all repos |
 | `.github/workflows/deploy.yml` | One-click onboarding for new repos |
@@ -161,7 +163,17 @@ Omit `:automerge` to retain human merges with the same selection and grouping po
 
 ### `java.json`
 
-- Groups Maven, Gradle, and SBT dependencies into one PR
+Separates Maven, Gradle, SBT and Scalafmt dependencies into independent PRs, grouping compatible updates within library families. Patch, minor and major candidates of a family get separate branches, and dependencies outside a family get their own. SLF4J, Logback and Log4j updates, majors included, share one Logging branch, so a mismatched logging backend cannot merge on its own; the branch stays manual while it holds a major, so Logging patch and minor updates wait until that major merges. Consumers not ready for a major should bound it with `allowedVersions`. SBT discovery includes `project/src/main/scala` build definitions. Existing `:java` consumers receive the expanded discovery and independent groups when they adopt this revision; dashboard and automerge remain separate opt-ins. Qualify Scala binary suffixes before adoption. The parser cannot evaluate every computed or inherited version: validate extraction and artifact coordinates for each consumer.
+
+Routine JVM releases wait 7 days before Renovate proposes them. Security fixes, StackVista artifacts and StackVista fork builds (a current version containing `sts`) are exempt. The age comes from the release timestamp, which the Maven datasource reads from the registry's `Last-Modified` header; a release without one stays pending. The `sbt-plugin` datasource reports no timestamps, so SBT plugins skip the wait.
+
+JVM security fixes use the same families, in a `-vulnerability` branch next to the routine one, so dashboard approval and the cool-down never hold them. Renovate forces the group name on security fixes but keeps the group slug, so a family needs an explicit `groupSlug`. Set `groupSlug` on a consumer group to group its security fixes; otherwise the result depends on whether the group overlaps a family. Fixes from other managers keep one branch per dependency. Dependencies outside a family that share a Gradle or SBT version variable also get one branch each, because Renovate does not expose the variable to templates. A security branch that holds several fix versions of one dependency uses the generic `Update dependency X [SECURITY]` title, with a `(patch)`, `(minor)` or `(major)` suffix where those are split; the branch name does not change.
+
+Add `:java-dashboard` to require dashboard approval before creating ordinary JVM and Scalafmt PRs. Detected security fixes bypass dashboard approval. Add `:java-automerge` to merge created patch/minor PRs through GitHub after required CI and App approval; majors remain manual. These PRs rebase only on conflicts, because rebasing every JVM branch behind the base branch reruns expensive builds. Branch protection must not require up-to-date branches, or automerge stalls, and two PRs that each pass against an older base are first tested together on the base branch. These presets are independent opt-ins, following `:java`, with consumer constraints last.
+
+Renovate does not map `sbt-package` or `sbt-plugin` to GitHub/OSV Maven advisories. For consumers whose libraries use these datasources, the security bypass does not trigger: security fixes still come through the normal CVE remediation process. Maven advisory tests establish the shared policy only for supported Maven extraction. Keep independent CVE remediation for missed extraction, unsupported advisories and fixes outside consumer compatibility bounds. Consumers must exclude tools whose paired binary/checksum inputs cannot be updated coherently.
+
+Advisories name upstream fix releases, and Renovate applies them after consumer `allowedVersions` bounds. Security updates that would replace a StackVista fork build (a current version containing `sts`) with an upstream release are therefore disabled; those forks are rebuilt through CVE remediation. While such an advisory is open, routine updates for that package pause, because Renovate narrows its lookup to the fix range.
 
 ## Overriding Configuration
 
@@ -213,6 +225,12 @@ Up to 5 registry slots are available. Credentials can come from secrets or (for 
       RENOVATE_GH_APP_PRIVATE_KEY: ${{ secrets.RENOVATE_GH_APP_PRIVATE_KEY }}
       DOCKER_REGISTRY_1_PASSWORD: ${{ secrets.PRIVATE_REGISTRY_PASSWORD }}
 ```
+
+### Authenticate a Maven/SBT proxy
+
+Pass `package_registry_proxy` as an HTTPS URL prefix, `package_registry_proxy_username` as the existing read-only build username, and `PACKAGE_REGISTRY_PROXY_TOKEN` as a named secret. The runner scopes both `maven` and `sbt` host rules to that prefix. Set dependency `registryUrls` in the consumer; credentials alone do not change lookup routing. Qualify SBT plugins separately from ordinary Maven metadata lookups.
+
+The updater retains its existing installation-wide repository access, including private dependency lookups. It requests contents, PR, issue, workflow and commit-status write access plus check-run and Dependabot-alert read access. Ensure the installed App grants those permissions before adopting the runner.
 
 ### Prevent major updates for a specific dependency
 
@@ -340,11 +358,13 @@ Go to **Actions → Renovate** in the target repo, click **Run workflow**, and e
 | `dry_run` | boolean | `false` | When true, Renovate analyses but creates no PRs |
 | `allowed_commands` | string | `[]` | JSON array of regex patterns for permitted post-upgrade commands |
 | `mount_docker_socket` | boolean | `false` | Give trusted post-upgrade commands access to the runner's Docker daemon |
+| `package_registry_proxy` | string | `""` | Optional authenticated Maven/SBT proxy URL prefix |
+| `package_registry_proxy_username` | string | `""` | Existing read-only proxy username |
 | `docker_registry_1..5` | string | `""` | Docker registry host for auth slot 1–5 |
 | `docker_registry_N_username` | string | `""` | Username for slot N (overridden by `DOCKER_REGISTRY_N_USERNAME` secret if set) |
 
 Required secret: `RENOVATE_GH_APP_PRIVATE_KEY`.
-Optional secrets: `DOCKER_REGISTRY_N_PASSWORD` for slots 1–5.
+Optional secrets: `PACKAGE_REGISTRY_PROXY_TOKEN`, `DOCKER_REGISTRY_N_PASSWORD` for slots 1–5.
 
 ## Development
 

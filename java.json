@@ -1,11 +1,257 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "sbt": {
+    "managerFilePatterns": [
+      "/project/src/main/scala/.*\\.scala$/"
+    ]
+  },
+  "vulnerabilityAlerts": {
+    "groupName": "{{#if (and groupSlug (includes (split 'maven,gradle,sbt' ',') manager))}}{{{groupSlug}}}{{/if}}",
+    "group": {
+      "branchTopic": "{{#if groupName}}{{{groupSlug}}}-vulnerability{{else}}{{{datasource}}}-{{{depNameSanitized}}}-vulnerability{{/if}}",
+      "commitMessageTopic": "{{#if groupName}}{{{groupName}}}{{else}}dependency {{depName}}{{/if}}"
+    }
+  },
   "packageRules": [
     {
-      "matchManagers": ["maven", "gradle", "sbt"],
-      "matchCategories": ["!security"],
-      "groupName": "Java dependencies",
-      "groupSlug": "java-deps"
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "groupName": null,
+      "groupSlug": null,
+      "separateMinorPatch": true
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^com\\.fasterxml\\.jackson[.:]/"
+      ],
+      "groupName": "Jackson",
+      "groupSlug": "Jackson"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^org\\.apache\\.pekko:pekko-(actor|stream|slf4j|testkit|serialization|remote|cluster)/"
+      ],
+      "groupName": "Pekko core",
+      "groupSlug": "Pekko core"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^org\\.apache\\.pekko:pekko-http/"
+      ],
+      "groupName": "Pekko HTTP",
+      "groupSlug": "Pekko HTTP"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^org\\.apache\\.pekko:pekko-connectors/"
+      ],
+      "groupName": "Pekko connectors",
+      "groupSlug": "Pekko connectors"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^org\\.apache\\.kafka:/"
+      ],
+      "groupName": "Kafka",
+      "groupSlug": "Kafka"
+    },
+    {
+      "description": "SLF4J, Logback and Log4j bindings must move together; a mismatched backend silently falls back to NOPLogger.",
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^org\\.slf4j:/",
+        "/^ch\\.qos\\.logback:/",
+        "/^org\\.apache\\.logging\\.log4j:/"
+      ],
+      "groupName": "Logging",
+      "groupSlug": "Logging",
+      "separateMinorPatch": false,
+      "separateMajorMinor": false
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^org\\.eclipse\\.collections:/"
+      ],
+      "groupName": "Eclipse Collections",
+      "groupSlug": "Eclipse Collections"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^org\\.bouncycastle:/"
+      ],
+      "groupName": "Bouncy Castle",
+      "groupSlug": "Bouncy Castle"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^dev\\.zio:/"
+      ],
+      "groupName": "ZIO",
+      "groupSlug": "ZIO"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^io\\.opentelemetry:/"
+      ],
+      "groupName": "OpenTelemetry",
+      "groupSlug": "OpenTelemetry"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^io\\.prometheus:prometheus-metrics-/"
+      ],
+      "groupName": "Prometheus",
+      "groupSlug": "Prometheus"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "/^nl\\.gn0s1s:elastic4s-/"
+      ],
+      "groupName": "elastic4s",
+      "groupSlug": "elastic4s"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchPackageNames": [
+        "sbt/sbt",
+        "org.scala-sbt:sbt"
+      ],
+      "groupName": "sbt",
+      "groupSlug": "sbt"
+    },
+    {
+      "description": "Routine releases wait out a cool-down; security fixes bypass it through vulnerabilityAlerts.",
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "The sbt-plugin datasource reports no release timestamps, so the cool-down would hold every plugin update.",
+      "matchDatasources": [
+        "sbt-plugin"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "matchPackageNames": [
+        "/^com\\.stack(state|vista)[.:]/"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "matchSourceUrls": [
+        "https://github.com/StackVista/**",
+        "https://gitlab.com/stackvista/**"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "StackVista fork builds ship CVE remediation.",
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt",
+        "scalafmt"
+      ],
+      "matchCurrentValue": "/sts/",
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Security fixes name upstream releases, which would replace a StackVista sts fork build.",
+      "matchManagers": [
+        "maven",
+        "gradle",
+        "sbt"
+      ],
+      "matchJsonata": [
+        "isVulnerabilityAlert = true or $exists(vulnerabilityFixVersion)"
+      ],
+      "matchCurrentValue": "/sts/",
+      "matchNewValue": "!/sts/",
+      "enabled": false
     }
   ]
 }
