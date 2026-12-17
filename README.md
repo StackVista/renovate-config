@@ -10,7 +10,7 @@ Shared Renovate Bot presets and a reusable GitHub Actions workflow for automated
 | `go.json` | Go module dependencies and toolchain preset |
 | `docker.json` | Docker base image preset |
 | `automerge.json` | Optional automatic merging after required checks and App approval |
-| `node.json` | npm monorepo groups, release cool-down and Node toolchain grouping |
+| `node.json` | npm release cool-down, separate patch/minor branches and Node toolchain grouping |
 | `node-dashboard.json` | Optional dashboard approval for routine npm updates |
 | `node-automerge.json` | Optional npm patch/minor automerge |
 | `java.json` | JVM grouping, release cool-down and nested SBT build discovery |
@@ -53,7 +53,7 @@ Applied to every repo. Inherits `config:recommended` and layers these policies:
 - **Human merges by default** — ecosystem presets do not enable automatic merging. Add `:automerge` separately after configuring required checks and the approval App.
 - **Vulnerability alerts** — GitHub alerts use Renovate's enabled default and OSV is enabled explicitly. Known fixes bypass the release-age delay and have priority 20. Avoid forcing `vulnerabilityAlerts.enabled: true`, which overrides consumer disabling rules.
 - **Go pseudo-versions** — routine digest updates are disabled for direct requirements, indirect requirements and replacements. Advisory-backed updates remain eligible.
-- **Grouping** — patch and minor updates share a fallback group. Ecosystem and GitHub Actions rules replace it with specific groups.
+- **Grouping** — Renovate's built-in groups from `config:recommended` (monorepos and known package sets) apply to every update type, majors included; other dependencies get their own PRs. Ecosystem and GitHub Actions rules add specific groups.
 - **Shared automation** — Renovate preset, runner and approval-action updates share a manual group. Image-pipeline action pins use the ordinary GitHub Actions policy.
 - **Priorities and labels** — patches have priority 10. Majors have priority -1 and use `dependencies/major` instead of `dependencies`. Security majors also keep `security`.
 - **Rate limits** — no concurrent PR cap, with five new PRs per hour.
@@ -162,7 +162,7 @@ Omit `:automerge` to retain human merges with the same selection and grouping po
 
 ### `node.json`
 
-Separates npm dependencies into independent PRs. Packages in one of Renovate's monorepo groups (`group:monorepos`, for example React or lodash) share a PR instead of joining the shared patch/minor group. Patch, minor and major candidates get separate branches. Routine npm releases wait 7 days; security fixes and StackVista packages are exempt. Security fixes keep one branch per dependency. NVM, nodenv and mise toolchain entries and the `node` dependency share a Node toolchain PR. Existing `:node` consumers lose the single Node dependencies PR when they adopt this revision. List `:node` and its opt-ins directly after the default preset: `node.json` reapplies the monorepo groups to every manager, and only presets listed after it, such as `:java`, keep their own groups.
+npm packages keep Renovate's built-in groups, for example React with `@types/react`; other packages get their own PRs. Patch, minor and major candidates get separate branches. Routine npm releases wait 7 days; security fixes and StackVista packages are exempt. Security fixes keep one branch per dependency. NVM, nodenv and mise toolchain entries and the `node` dependency share a Node toolchain PR. Existing `:node` consumers lose the single Node dependencies PR when they adopt this revision.
 
 Add `:node-dashboard` to require dashboard approval before creating ordinary npm PRs; detected security fixes bypass it. Add `:node-automerge` to merge created patch/minor PRs after required CI and App approval; majors remain manual and PRs rebase only on conflicts, with the same branch-protection requirement as `:java-automerge`.
 
@@ -320,8 +320,8 @@ Renovate applies grouping rules in order; the last matching rule wins. To change
   "packageRules": [
     {
       "matchDepNames": ["github.com/some/noisy-lib"],
-      "groupName": "all patch and minor dependencies",
-      "groupSlug": "all-patch-minor"
+      "groupName": "noisy libraries",
+      "groupSlug": "noisy-libraries"
     }
   ]
 }

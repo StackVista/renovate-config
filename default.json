@@ -42,16 +42,6 @@
   ],
   "packageRules": [
     {
-      "matchUpdateTypes": ["patch", "minor"],
-      "groupName": "all patch and minor dependencies",
-      "groupSlug": "all-patch-minor"
-    },
-    {
-      "matchManagers": ["github-actions", "custom.regex"],
-      "groupName": null,
-      "groupSlug": null
-    },
-    {
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["action"],
       "matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest"],
@@ -81,8 +71,6 @@
       "matchUpdateTypes": ["major"],
       "labels": ["dependencies/major"],
       "addLabels": ["dependencies/major"],
-      "groupName": null,
-      "groupSlug": null,
       "prPriority": -1
     },
     {

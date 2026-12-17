@@ -1,14 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["group:monorepos"],
   "packageRules": [
-    {
-      "description": "Renovate's monorepo groups replace the shared patch/minor group; other npm packages get their own PRs.",
-      "matchManagers": ["npm"],
-      "matchJsonata": ["groupSlug = 'all-patch-minor'"],
-      "groupName": null,
-      "groupSlug": null
-    },
     {
       "matchManagers": ["npm"],
       "separateMinorPatch": true

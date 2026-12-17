@@ -34,7 +34,6 @@ const files = (deps, types = ['patch', 'minor', 'major']) => ({ npm: [{ packageF
 
 async function main() {
   const { config: recommended } = await resolveConfigPresets({ extends: ['config:recommended'] });
-  // Consumers list the Node presets before the JVM ones, so java.json resets the monorepo groups node.json reapplies.
   async function compose(names) {
     let config = mergeChildConfig(getConfig(), recommended);
     for (const name of ['default', ...names]) {
@@ -57,10 +56,9 @@ async function main() {
   const { branches } = await branchifyUpgrades(config, files([react, reactDom, typesReact, typesNode, lodash, lodashDebounce, standalone]));
   assert.deepEqual(branches.map(branch => [branch.branchName, branch.upgrades.length]).sort(), [
     ['renovate/left-pad-1.0.x', 1], ['renovate/left-pad-1.x', 1], ['renovate/left-pad-2.x', 1],
-    ['renovate/lodash-monorepo', 2], ['renovate/major-lodash-monorepo', 2], ['renovate/major-react-monorepo', 2],
+    ['renovate/lodash-monorepo', 2], ['renovate/major-lodash-monorepo', 2], ['renovate/major-react-monorepo', 3],
     ['renovate/node-1.0.x', 1], ['renovate/node-1.x', 1], ['renovate/node-2.x', 1],
-    ['renovate/patch-lodash-monorepo', 2], ['renovate/patch-react-monorepo', 2],
-    ['renovate/react-1.0.x', 1], ['renovate/react-1.x', 1], ['renovate/react-2.x', 1], ['renovate/react-monorepo', 2],
+    ['renovate/patch-lodash-monorepo', 2], ['renovate/patch-react-monorepo', 3], ['renovate/react-monorepo', 3],
   ]);
   for (const branch of branches) {
     assert.equal(branch.dependencyDashboardApproval, true, branch.branchName);
@@ -105,6 +103,6 @@ async function main() {
     ['renovate/npm-react-vulnerability', 1, true, false, null],
     ['renovate/patch-react-monorepo', 1, true, true, '7 days'],
   ]);
-  console.log('PASS: npm Renovate monorepo groups with other packages independent, JVM families unchanged with Node presets first, separate patch/minor/major branches, 7-day cool-down with StackVista exemptions, dashboard approval, patch/minor automerge with conflict-only rebases, unchanged opt-out and other managers, and security fixes without approval or cool-down');
+  console.log('PASS: npm uses built-in Renovate groups with other packages independent, JVM families unchanged with Node presets, separate patch/minor/major branches, 7-day cool-down with StackVista exemptions, dashboard approval, patch/minor automerge with conflict-only rebases, unchanged opt-out and other managers, and security fixes without approval or cool-down');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(directory, { recursive: true, force: true }));
