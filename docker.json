@@ -16,12 +16,13 @@
       "pinDigests": true
     },
     {
+      "description": "Rank build tags above their floating tag. The regex ignores a fourth version part and a leading third build part, which have not varied within current versions.",
       "matchDatasources": ["docker"],
       "matchPackageNames": [
         "registry.suse.com/bci/**",
         "registry.tooling.stackstate.io/suse/bci/**"
       ],
-      "versioning": "loose"
+      "versioning": "regex:^(?<major>\\d+)(?:\\.(?<minor>\\d+))?(?:\\.(?<patch>\\d+))?(?:\\.\\d+)?(?:-(?:\\d+\\.)?(?<build>\\d+)\\.(?<revision>\\d+))?$"
     },
     {
       "matchDatasources": ["docker"],

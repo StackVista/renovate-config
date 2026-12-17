@@ -431,8 +431,16 @@ async function main() {
   }
   const bci = await applyPackageRules({ ...config, ...dependency('registry.suse.com/bci/bci-base', 'final', 'docker'), manager: 'dockerfile' });
   assert.equal(bci.pinDigests, true);
-  assert.equal(bci.versioning, 'loose');
-  assert.equal(getVersioning(bci.versioning).getMajor('15.7.35.2'), 15);
+  const bciTags = getVersioning(bci.versioning);
+  for (const [current, next] of [
+    ['15.7', '15.7-28.11'], ['15.7-28.11', '15.7-28.12'], ['15.7-28.11', '15.7-29.1'], ['15.7-5.23.92', '15.7-5.23.93'],
+    ['1.26.12-2.75.23', '1.26.12-2.75.24'], ['21.0.13.1-24.99', '21.0.13.1-24.100'],
+  ]) {
+    assert(bciTags.isGreaterThan(next, current), `${next} > ${current}`);
+    assert.equal(bciTags.getMajor(next), bciTags.getMajor(current));
+    assert.equal(bciTags.getMinor(next), bciTags.getMinor(current));
+  }
+  assert.equal(bciTags.isValid('3.14.7-micro-9.18'), false);
   const builder = await applyPackageRules({
     ...config, ...dependency('quay.io/stackstate/goreleaser', undefined, 'docker'), manager: 'custom.regex',
   });

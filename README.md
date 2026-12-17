@@ -107,7 +107,8 @@ Consumers can restrict compiler versions or select full BCI build tags. Keep too
 ### `docker.json`
 
 - Groups ordinary image inputs and pins Dockerfile and Compose manifest digests.
-- Compares full SUSE BCI tags and numeric `-so` rebuild tags for the shared GoReleaser image.
+- Ranks SUSE BCI build tags (`15.7-28.11`, `1.26.12-2.75.24`) above their floating tag, so updates keep the build tag. Variant tags such as `-micro` and `-openssl` are not parsed.
+- Compares numeric `-so` rebuild tags for the shared GoReleaser image.
 - Separates Dockerfile frontend updates from base images.
 - Applies no release-age delay to images.
 
