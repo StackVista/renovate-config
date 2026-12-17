@@ -14,6 +14,16 @@
     "labels": ["security"],
     "minimumReleaseAge": null
   },
+  "gomod": {
+    "packageRules": [
+      {
+        "description": "Suppress routine Go module pseudo-version updates while allowing vulnerability fixes",
+        "matchUpdateTypes": ["digest"],
+        "matchJsonata": ["$not(isVulnerabilityAlert = true or $exists(vulnerabilityFixVersion))"],
+        "enabled": false
+      }
+    ]
+  },
   "customManagers": [
     {
       "customType": "regex",
