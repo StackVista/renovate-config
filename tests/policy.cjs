@@ -339,6 +339,35 @@ async function main() {
     assert.deepEqual(allowedAlerts.map(alert => alert.updateType).sort(), ['minor', 'patch']);
     assert(allowedAlerts.every(alert => alert.isVulnerabilityAlert));
   }
+  const consumerGoLookups = await compose(presets, {
+    ...fixture,
+    packageRules: [...fixture.packageRules, {
+      matchManagers: ['gomod'],
+      matchDepTypes: ['require', 'indirect', 'replace'],
+      enabled: true,
+    }],
+  });
+  for (const selection of [await compose([], {}), config, consumerGoLookups]) {
+    for (const [name, depType] of [
+      ['k8s.io/utils', 'require'], ['example.com/library', 'require'],
+      ['example.com/indirect', 'indirect'], ['example.com/replacement', 'replace'],
+    ]) {
+      const current = 'v0.0.0-20261023123148-ca04ba58ecab';
+      const next = 'v0.0.0-20261209134722-0fdc4ec4e9cd';
+      const digest = { updateType: 'digest', newValue: next, newVersion: next, newMajor: 0 };
+      const packageFiles = { gomod: [{ packageFile: 'go.mod', deps: [{
+        ...dependency(name, depType), currentValue: current, currentVersion: current, updates: [
+          digest,
+          { ...digest, isVulnerabilityAlert: true },
+          { ...digest, vulnerabilityFixVersion: next },
+        ],
+      }] }] };
+      const updates = await flattenUpdates(selection, packageFiles);
+      assert.equal(updates.length, 2, name);
+      assert(updates.some(value => value.isVulnerabilityAlert), name);
+      assert(updates.some(value => value.vulnerabilityFixVersion === next), name);
+    }
+  }
   const ordinaryIndirect = await flattenUpdates(config, { gomod: [{ packageFile: 'go.mod', deps: [{
     ...dependency('example.com/indirect', 'indirect'),
     updates: ['major', 'minor', 'patch', 'digest', 'pin', 'pinDigest', 'rollback', 'replacement'].map(type => update(type)),
