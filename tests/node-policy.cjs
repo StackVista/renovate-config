@@ -34,24 +34,33 @@ const files = (deps, types = ['patch', 'minor', 'major']) => ({ npm: [{ packageF
 
 async function main() {
   const { config: recommended } = await resolveConfigPresets({ extends: ['config:recommended'] });
+  // Consumers list the Node presets before the JVM ones, so java.json resets the monorepo groups node.json reapplies.
   async function compose(names) {
     let config = mergeChildConfig(getConfig(), recommended);
-    for (const name of ['default', 'java', 'node', ...names]) config = mergeChildConfig(config, { ...read(name), extends: [] });
+    for (const name of ['default', ...names]) {
+      const preset = read(name);
+      if (preset.extends) config = mergeChildConfig(config, (await resolveConfigPresets({ extends: preset.extends })).config);
+      config = mergeChildConfig(config, { ...preset, extends: [] });
+    }
     return mergeChildConfig(config, { semanticCommits: 'disabled', errors: [], warnings: [] });
   }
-  const legacy = await compose([]);
-  const config = await compose(['java-dashboard', 'java-automerge', 'node-dashboard', 'node-automerge']);
+  const legacy = await compose(['node', 'java']);
+  const config = await compose(['node', 'node-dashboard', 'node-automerge', 'java', 'java-dashboard', 'java-automerge']);
 
   const react = dep('react', 'https://github.com/facebook/react');
   const reactDom = dep('react-dom', 'https://github.com/facebook/react');
   const lodash = dep('lodash', 'https://github.com/lodash/lodash');
-  const unknown = dep('no-source');
-  const { branches } = await branchifyUpgrades(config, files([react, reactDom, lodash, unknown]));
+  const lodashDebounce = dep('lodash.debounce', 'https://github.com/lodash/lodash');
+  const typesReact = dep('@types/react', 'https://github.com/DefinitelyTyped/DefinitelyTyped');
+  const typesNode = dep('@types/node', 'https://github.com/DefinitelyTyped/DefinitelyTyped');
+  const standalone = dep('left-pad', 'https://github.com/stevemao/left-pad');
+  const { branches } = await branchifyUpgrades(config, files([react, reactDom, typesReact, typesNode, lodash, lodashDebounce, standalone]));
   assert.deepEqual(branches.map(branch => [branch.branchName, branch.upgrades.length]).sort(), [
-    ['renovate/facebook-react', 2], ['renovate/lodash-lodash', 1], ['renovate/major-facebook-react', 2],
-    ['renovate/major-lodash-lodash', 1], ['renovate/no-source-1.0.x', 1], ['renovate/no-source-1.x', 1],
-    ['renovate/no-source-2.x', 1],
-    ['renovate/patch-facebook-react', 2], ['renovate/patch-lodash-lodash', 1],
+    ['renovate/left-pad-1.0.x', 1], ['renovate/left-pad-1.x', 1], ['renovate/left-pad-2.x', 1],
+    ['renovate/lodash-monorepo', 2], ['renovate/major-lodash-monorepo', 2], ['renovate/major-react-monorepo', 2],
+    ['renovate/node-1.0.x', 1], ['renovate/node-1.x', 1], ['renovate/node-2.x', 1],
+    ['renovate/patch-lodash-monorepo', 2], ['renovate/patch-react-monorepo', 2],
+    ['renovate/react-1.0.x', 1], ['renovate/react-1.x', 1], ['renovate/react-2.x', 1], ['renovate/react-monorepo', 2],
   ]);
   for (const branch of branches) {
     assert.equal(branch.dependencyDashboardApproval, true, branch.branchName);
@@ -69,12 +78,15 @@ async function main() {
     assert.equal(prior.automerge, false);
     assert.equal(prior.dependencyDashboardApproval, false);
   }
-  const javaOnly = await compose(['java-dashboard', 'java-automerge']);
+  const javaOnly = await compose(['java', 'java-dashboard', 'java-automerge']);
   const policy = ({ groupName, automerge, dependencyDashboardApproval, minimumReleaseAge, rebaseWhen }) =>
     ({ groupName, automerge, dependencyDashboardApproval, minimumReleaseAge, rebaseWhen });
-  for (const [manager, datasource] of [['maven', 'maven'], ['dockerfile', 'docker'], ['github-actions', 'github-tags']]) {
+  const others = [['maven', 'maven', 'com.fasterxml.jackson.core:jackson-databind', 'https://github.com/FasterXML/jackson-databind'],
+    ['maven', 'maven', 'org.slf4j:slf4j-api', 'https://github.com/qos-ch/slf4j'], ['maven', 'maven', 'io.netty:netty-all', 'https://github.com/netty/netty'],
+    ['dockerfile', 'docker', 'example', 'https://github.com/example/example'], ['github-actions', 'github-tags', 'actions/checkout', 'https://github.com/actions/checkout']];
+  for (const [manager, datasource, name, sourceUrl] of others) {
     for (const type of ['patch', 'major']) {
-      const value = { ...dep('example', 'https://github.com/example/example', datasource), manager, ...update(type) };
+      const value = { ...dep(name, sourceUrl, datasource), manager, ...update(type) };
       assert.deepEqual(policy(await applyPackageRules({ ...config, ...value })), policy(await applyPackageRules({ ...javaOnly, ...value })));
     }
   }
@@ -91,8 +103,8 @@ async function main() {
     branch.dependencyDashboardApproval, branch.minimumReleaseAge ?? null]).sort(), [
     ['renovate/npm-lodash-vulnerability', 1, true, false, null],
     ['renovate/npm-react-vulnerability', 1, true, false, null],
-    ['renovate/patch-facebook-react', 1, true, true, '7 days'],
+    ['renovate/patch-react-monorepo', 1, true, true, '7 days'],
   ]);
-  console.log('PASS: npm source-repository families, separate patch/minor/major branches, 7-day cool-down with StackVista exemptions, dashboard approval, patch/minor automerge with conflict-only rebases, unchanged opt-out and other managers, and security fixes without approval or cool-down');
+  console.log('PASS: npm Renovate monorepo groups with other packages independent, JVM families unchanged with Node presets first, separate patch/minor/major branches, 7-day cool-down with StackVista exemptions, dashboard approval, patch/minor automerge with conflict-only rebases, unchanged opt-out and other managers, and security fixes without approval or cool-down');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => fs.rmSync(directory, { recursive: true, force: true }));

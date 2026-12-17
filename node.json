@@ -1,18 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["group:monorepos"],
   "packageRules": [
     {
+      "description": "Renovate's monorepo groups replace the shared patch/minor group; other npm packages get their own PRs.",
       "matchManagers": ["npm"],
+      "matchJsonata": ["groupSlug = 'all-patch-minor'"],
       "groupName": null,
-      "groupSlug": null,
-      "separateMinorPatch": true
+      "groupSlug": null
     },
     {
-      "description": "Packages released from one source repository move together, like Renovate's monorepo groups.",
       "matchManagers": ["npm"],
-      "matchSourceUrls": ["/^https?:/"],
-      "groupName": "{{{sourceRepo}}}",
-      "groupSlug": "{{{sourceRepoSlug}}}"
+      "separateMinorPatch": true
     },
     {
       "description": "Routine releases wait out a cool-down; security fixes bypass it through vulnerabilityAlerts.",

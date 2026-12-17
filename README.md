@@ -10,7 +10,7 @@ Shared Renovate Bot presets and a reusable GitHub Actions workflow for automated
 | `go.json` | Go module dependencies and toolchain preset |
 | `docker.json` | Docker base image preset |
 | `automerge.json` | Optional automatic merging after required checks and App approval |
-| `node.json` | npm source-repository families, release cool-down and Node toolchain grouping |
+| `node.json` | npm monorepo groups, release cool-down and Node toolchain grouping |
 | `node-dashboard.json` | Optional dashboard approval for routine npm updates |
 | `node-automerge.json` | Optional npm patch/minor automerge |
 | `java.json` | JVM grouping, release cool-down and nested SBT build discovery |
@@ -162,7 +162,7 @@ Omit `:automerge` to retain human merges with the same selection and grouping po
 
 ### `node.json`
 
-Separates npm dependencies into independent PRs, grouping packages released from the same source repository (for example `react` and `react-dom`, or all `@types/*` from DefinitelyTyped). Patch, minor and major candidates get separate branches; a package without a source URL gets its own. Routine npm releases wait 7 days; security fixes and StackVista packages are exempt. Security fixes keep one branch per dependency. NVM, nodenv and mise toolchain entries and the `node` dependency share a Node toolchain PR. Existing `:node` consumers lose the single Node dependencies PR when they adopt this revision.
+Separates npm dependencies into independent PRs. Packages in one of Renovate's monorepo groups (`group:monorepos`, for example React or lodash) share a PR instead of joining the shared patch/minor group. Patch, minor and major candidates get separate branches. Routine npm releases wait 7 days; security fixes and StackVista packages are exempt. Security fixes keep one branch per dependency. NVM, nodenv and mise toolchain entries and the `node` dependency share a Node toolchain PR. Existing `:node` consumers lose the single Node dependencies PR when they adopt this revision. List `:node` and its opt-ins directly after the default preset: `node.json` reapplies the monorepo groups to every manager, and only presets listed after it, such as `:java`, keep their own groups.
 
 Add `:node-dashboard` to require dashboard approval before creating ordinary npm PRs; detected security fixes bypass it. Add `:node-automerge` to merge created patch/minor PRs after required CI and App approval; majors remain manual and PRs rebase only on conflicts, with the same branch-protection requirement as `:java-automerge`.
 
