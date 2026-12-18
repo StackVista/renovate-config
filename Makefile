@@ -18,6 +18,7 @@ unit-test:
 	@node tests/policy.cjs $(RENOVATE_DIST)
 	@node tests/release-updates.cjs $(RENOVATE_DIST)
 	@node tests/java-policy.cjs $(RENOVATE_DIST)
+	@node tests/node-policy.cjs $(RENOVATE_DIST)
 	@echo ""
 	@echo "All unit tests passed."
 

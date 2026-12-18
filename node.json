@@ -3,9 +3,22 @@
   "packageRules": [
     {
       "matchManagers": ["npm"],
-      "matchCategories": ["!security"],
-      "groupName": "Node dependencies",
-      "groupSlug": "node-deps"
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Routine releases wait out a cool-down; security fixes bypass it through vulnerabilityAlerts.",
+      "matchManagers": ["npm"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@stackstate/**", "@stackvista/**"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchSourceUrls": ["https://github.com/StackVista/**", "https://gitlab.com/stackvista/**"],
+      "minimumReleaseAge": "0 days"
     },
     {
       "matchManagers": ["nvm", "nodenv", "mise"],
