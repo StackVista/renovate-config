@@ -7,37 +7,32 @@
       "matchManagers": ["gomod"],
       "matchDepTypes": ["require", "indirect", "replace"],
       "matchUpdateTypes": ["patch", "minor"],
-      "automerge": true,
-      "rebaseWhen": "behind-base-branch"
+      "automerge": true
     },
     {
       "matchManagers": ["gomod", "mise"],
       "matchDatasources": ["golang-version", "github-tags"],
       "matchPackageNames": ["go", "golang/go"],
       "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "rebaseWhen": "behind-base-branch"
+      "automerge": true
     },
     {
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["action"],
       "matchPackageNames": ["!StackVista/renovate-config"],
       "matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest"],
-      "automerge": true,
-      "rebaseWhen": "behind-base-branch"
+      "automerge": true
     },
     {
       "matchManagers": ["github-actions", "custom.regex"],
       "matchPackageNames": ["goreleaser/goreleaser"],
       "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "rebaseWhen": "behind-base-branch"
+      "automerge": true
     },
     {
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["patch", "digest", "pinDigest"],
-      "automerge": true,
-      "rebaseWhen": "behind-base-branch"
+      "automerge": true
     },
     {
       "matchDatasources": ["docker"],
@@ -49,26 +44,22 @@
         "registry.tooling.stackstate.io/{quay/stackstate,docker/stackstate,ghcr/stackvista}/**"
       ],
       "matchUpdateTypes": ["minor"],
-      "automerge": true,
-      "rebaseWhen": "behind-base-branch"
+      "automerge": true
     },
     {
       "matchManagers": ["gomod"],
       "matchPackageNames": ["k8s.io/**", "sigs.k8s.io/**"],
       "matchUpdateTypes": ["minor"],
-      "automerge": false,
-      "rebaseWhen": "conflicted"
+      "automerge": false
     },
     {
       "matchManagers": ["dockerfile"],
       "matchDepTypes": ["syntax"],
-      "automerge": false,
-      "rebaseWhen": "conflicted"
+      "automerge": false
     },
     {
       "matchUpdateTypes": ["major"],
-      "automerge": false,
-      "rebaseWhen": "conflicted"
+      "automerge": false
     }
   ]
 }

@@ -124,7 +124,7 @@ This preset opts into PR automerge through GitHub after required checks and App 
 Eligible updates include library patches and minors, compiler patches, compatible GitHub Actions references, GoReleaser patches and image patch/digest/pinDigest updates.
 Minor Docker image updates also qualify in the StackState Docker Hub and Quay namespaces and the StackVista GHCR namespace, including their tooling registry proxy paths.
 Kubernetes minors, all majors, Go module revisions, other CI tools and Dockerfile frontends require human review.
-Automatic groups refresh behind the base branch; manual groups rebase on conflicts.
+PRs rebase only on conflicts, so a base-branch push does not rerun CI on every open PR. Branch protection must not require up-to-date branches, or automerge stalls.
 
 Include the base preset, selected ecosystem presets, then `:automerge`.
 Consumer overrides come last. For example:

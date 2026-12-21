@@ -179,7 +179,7 @@ async function main() {
     const policy = await applyPackageRules({ ...config, ...dep, manager, ...update(type) });
     assert.equal(policy.groupSlug, group, dep.depName);
     assert.equal(policy.automerge, automerge, `${dep.depName} ${type}`);
-    assert.equal(policy.rebaseWhen, automerge ? 'behind-base-branch' : 'conflicted', dep.depName);
+    assert.equal(policy.rebaseWhen, 'conflicted', dep.depName);
     const withoutAutomerge = await applyPackageRules({ ...manual, ...dep, manager, ...update(type) });
     assert.equal(withoutAutomerge.automerge, false, dep.depName);
     assert.equal(withoutAutomerge.groupSlug, group, dep.depName);
